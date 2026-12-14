@@ -1,0 +1,956 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="theme-color" content="#0e0f11">
+<meta name="color-scheme" content="dark">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>電卓</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+  height: 100%;
+  background: #0e0f11;
+  color: #d6d8dc;
+  font-family: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", Inter, "Noto Sans", sans-serif;
+  font-weight: 300;
+  -webkit-font-smoothing: antialiased;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body { position: fixed; inset: 0; height: 100%; height: 100dvh; }
+#app { height: 100%; position: relative; }
+
+button { font-family: inherit; -webkit-appearance: none; appearance: none; border: 0; background: none; color: inherit; touch-action: manipulation; }
+
+.app {
+  position: relative;
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: max(58px, calc(env(safe-area-inset-top) + 10px)) 0 max(40px, calc(env(safe-area-inset-bottom) + 18px));
+  overflow: hidden;
+  touch-action: none;
+}
+
+.top {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px 22px 6px;
+  flex: 0 0 auto;
+}
+
+.start { min-width: 0; }
+
+.start .num {
+  display: inline-flex;
+  align-items: center;
+  min-width: 84px;
+  min-height: 40px;
+  border-bottom: 1px solid #2a3a4a;
+  padding-bottom: 2px;
+  font-size: 34px;
+  font-weight: 300;
+  line-height: 1.05;
+  color: #6f8fae;
+  font-variant-numeric: tabular-nums;
+}
+.start .num.live { color: #8fb0d0; }
+
+.kpi { display: flex; align-items: center; gap: 4px; padding-bottom: 8px; flex: 0 0 auto; }
+.kpi .dot { width: 3px; height: 3px; border-radius: 50%; background: #6b4540; }
+.kpi .v { font-size: 12px; font-weight: 400; line-height: 1; color: #4a4d53; font-variant-numeric: tabular-nums; }
+
+.seg { display: flex; align-items: flex-end; gap: 10px; margin: 8px 22px 4px; flex: 0 0 auto; }
+.units { display: flex; flex: 1; min-width: 0; }
+.seg button { flex: 1; text-align: center; font-size: 11px; line-height: 1; color: #3e4147; padding: 8px 0; font-variant-numeric: tabular-nums; font-weight: 400; }
+.seg button.on { color: #6a6d74; }
+.seg .base {
+  flex: 0 0 auto;
+  min-width: 28px;
+  padding: 8px 0 2px;
+  text-align: right;
+  border-bottom: 1px solid transparent;
+  display: inline-flex;
+  justify-content: flex-end;
+  align-items: center;
+}
+.seg .base.changed, .seg .base.live { border-bottom-color: #2a2c31; color: #6a6d74; }
+.seg .base .cur { height: 12px; }
+
+.list {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 8px 22px 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: none;
+  touch-action: pan-y;
+  scrollbar-width: none;
+}
+.list::-webkit-scrollbar { width: 0; height: 0; }
+
+.row {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) 60px;
+  align-items: center;
+  height: 46px;
+  font-variant-numeric: tabular-nums;
+}
+.row .n { font-size: 13px; color: #55585f; }
+.row .c {
+  justify-self: start;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+  font-size: 24px;
+  font-weight: 300;
+  line-height: 1.15;
+  color: #c9ccd1;
+}
+.row .val { min-width: 64px; border-bottom: 1px solid #2a2c31; padding-bottom: 2px; }
+.row .u { font-size: 10px; line-height: 1; color: #3a3d43; font-weight: 400; }
+.row.last .val { color: #eceef1; }
+.row.skip .val { color: #4a4d53; }
+.row.mark .val { color: #9c645c; border-bottom-color: #3a2a28; }
+.row .star { color: #8a5750; }
+.row .d { font-size: 14px; color: #6c6f76; text-align: right; }
+.row .d.miss { color: #4a4d53; }
+
+.row.next { height: 34px; margin-top: -4px; }
+.row.next .c { font-size: 20px; color: #6f8fae; gap: 8px; align-items: baseline; }
+.row.next .val { color: #6f8fae; border-bottom-color: #2a3a4a; min-width: 64px; }
+.row.next.carried .val { border-bottom-color: transparent; color: #4f6679; }
+.row.next .lab { font-size: 9px; color: #46607a; font-weight: 400; letter-spacing: 0.3px; order: -1; }
+
+.entry {
+  display: flex;
+  justify-content: flex-end;
+  align-items: flex-end;
+  gap: 18px;
+  height: 40px;
+  margin: 0 22px;
+  flex: 0 0 auto;
+  font-size: 22px;
+  font-weight: 300;
+  color: #c9ccd1;
+  font-variant-numeric: tabular-nums;
+  border-bottom: 1px solid transparent;
+}
+.entry.active { border-bottom-color: #2a2c31; align-items: center; }
+.entry.markmode { border-bottom-color: transparent; }
+.entry .hf {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 96px;
+  justify-content: flex-end;
+  border-bottom: 1px solid #2a2c31;
+  padding: 6px 0 2px;
+  line-height: 1.15;
+}
+.entry .hf .lab { font-size: 10px; font-weight: 400; }
+.entry .hf.a { color: #9c645c; }
+.entry .hf.a .lab { color: #8a5750; }
+.entry .hf.a { border-bottom-color: #3a2a28; }
+.entry .hf.b { color: #6f8fae; }
+.entry .hf.b .lab { color: #46607a; }
+.entry .hf.b { border-bottom-color: #2a3a4a; }
+.entry .hf:not(.on) { opacity: 0.55; }
+.entry .hf.on { opacity: 1; }
+
+.cur { display: inline-block; width: 1.5px; height: 22px; margin-left: 2px; background: #7a7d84; animation: blink 1.15s steps(1) infinite; align-self: center; }
+.start .cur { height: 28px; }
+@keyframes blink { 50% { opacity: 0; } }
+
+.keys {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  grid-template-rows: repeat(4, 62px);
+  gap: 8px;
+  padding: 12px 14px 0;
+  flex: 0 0 auto;
+}
+.key {
+  height: auto; min-height: 0; border-radius: 12px; background: #1b1d21;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 26px; font-weight: 300; color: #dfe1e5; font-variant-numeric: tabular-nums;
+}
+.key.fn { background: #141518; color: #7d8087; font-size: 22px; }
+.key.mark { background: #141518; color: #7a5a56; font-size: 18px; }
+.key.ok { background: #2c2f36; color: #e6e8eb; }
+.key.down { background: #26292f; }
+.key.fn.down, .key.mark.down { background: #1c1e23; }
+.key.ok.down { background: #3a3e46; }
+.key svg { display: block; pointer-events: none; }
+
+.dots {
+  position: absolute;
+  left: 50%;
+  bottom: max(10px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  display: flex;
+  gap: 6px;
+  padding: 14px 20px;
+  touch-action: none;
+}
+.dots i { width: 4px; height: 4px; border-radius: 50%; background: #26282d; display: block; }
+.dots i.on { background: #45484e; }
+.dots i.edge { transform: scale(0.75); }
+
+.confirm { position: absolute; inset: 0; z-index: 5; display: none; align-items: center; justify-content: center; background: rgba(8,9,10,0.72); padding: 22px; }
+.confirm.show { display: flex; }
+.confirm .box { width: min(260px, 100%); background: #16171a; border: 1px solid #2a2c31; border-radius: 14px; padding: 22px 16px 14px; }
+.confirm p { font-size: 14px; font-weight: 300; line-height: 1.5; color: #c9ccd1; text-align: center; margin-bottom: 16px; }
+.confirm .actions { display: flex; gap: 8px; }
+.confirm button { flex: 1; height: 40px; border-radius: 10px; background: #1b1d21; color: #9a9da3; font-size: 14px; font-weight: 300; }
+.confirm .danger { color: #a68480; }
+
+@media (max-height: 700px) {
+  .keys { grid-template-rows: repeat(4, 52px); gap: 6px; }
+  .app { padding-top: max(48px, calc(env(safe-area-inset-top) + 8px)); }
+  .start .num { font-size: 30px; min-height: 36px; }
+  .row { height: 40px; }
+  .row.next { height: 30px; }
+}
+#mtoast { position: fixed; left: 50%; top: 42%; transform: translate(-50%, -50%); padding: 8px 16px; border-radius: 10px; background: rgba(40,42,47,0.92); color: #c9ccd1; font-size: 15px; opacity: 0; transition: opacity 0.15s; pointer-events: none; z-index: 60; }
+#mtoast.on { opacity: 1; }
+#savenote { position: fixed; left: 0; right: 0; top: calc(env(safe-area-inset-top) + 4px); text-align: center; font-size: 10px; color: #8a5750; pointer-events: none; z-index: 50; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+// 表示するカウント値は、常に「1000円 = 250個」あたりに揃えた値。
+// 単位数: 1k = 基準数、2k = 基準数×2、500 = 500、1000 = 1000。
+// 比率 = カウント ÷ (単位数 ÷ 250)。
+// ？（数え忘れ）: その区間では、最初の？の1つ前までだけ計算に入れる。？とそれ以降（その区間の分）は入れない。
+// ★（区切り）はメモ。計算に入れない。区切りのあと、入力した起点（空欄なら直前の最後の値）から新しい区間を始める。
+'use strict';
+
+const UNITS = ['1k', '2k', '500', '1000'];
+const DEFAULT_BASE = 250;
+const FORGOTTEN = '？';
+const UNKNOWN = '–';
+const STORAGE_KEY = 'denta-tool1-v1';
+const MAX_DIGITS = 8;
+const MAX_BASE_DIGITS = 4;
+
+let seq = 0;
+function uid() { seq += 1; return 'p' + Date.now().toString(36) + seq.toString(36); }
+
+function unitLabel(u) { return u; }
+
+function normalizeBase(v) { return Number.isInteger(v) && v >= 1 && v <= 9999 ? v : DEFAULT_BASE; }
+
+function stepUnits(unit, base) {
+  const l = normalizeBase(base);
+  if (unit === '1k') return l;
+  if (unit === '2k') return l * 2;
+  if (unit === '500') return 500;
+  if (unit === '1000') return 1000;
+  return 0;
+}
+
+// 小数第1位（半分は0から遠い側へ）。整数だけで計算して浮動小数のずれを避ける。
+function formatTenths(numer, denom) {
+  if (!Number.isFinite(numer) || !Number.isFinite(denom) || denom <= 0) return null;
+  const neg = numer < 0;
+  const scaled = Math.abs(numer) * 10;
+  const q = Math.floor((2 * scaled + denom) / (2 * denom));
+  const whole = Math.floor(q / 10);
+  return (neg && q !== 0 ? '-' : '') + whole + '.' + (q % 10);
+}
+
+function createPage(base) {
+  return { id: uid(), unit: '1k', base: normalizeBase(base), start: null, rows: [], draft: '', mode: null, baseDraft: '', mark: { a: '', b: '', f: 0 } };
+}
+function createStore() { return { v: 1, pages: [createPage(DEFAULT_BASE)], index: 0 }; }
+
+// 1ページの履歴を、行ごとの表示情報と全体の合計に直す。
+function analyze(m) {
+  const base = normalizeBase(m.base);
+  let counts = 0, units = 0, counted = 0;
+  const out = [];
+  let prev = m.start;
+  let n = 0;
+  let prevUnit = '1k';
+  m.rows.forEach((row, i) => {
+    if (row.t === 's') {
+      out.push({ kind: 'mark', row, i });
+      prev = row.s; n = 0;
+      return;
+    }
+    n += 1;
+    const tag = row.u !== prevUnit ? row.u : '';
+    prevUnit = row.u;
+    if (row.t === 'q') {
+      // ？の区切りは計算に入れない。次の区切りは始まりが分からないので「–」、その次からはまた計算する。
+      prev = null;
+      out.push({ kind: 'q', row, i, n, tag, rate: null });
+      return;
+    }
+    const sp = prev == null ? null : row.v - prev;
+    prev = row.v;
+    let rate = null;
+    if (sp != null && sp >= 0) {
+      const b = stepUnits(row.u, base);
+      counts += sp; units += b; counted += 1;
+      rate = formatTenths(sp * 250, b);
+    }
+    out.push({ kind: 'v', row, i, n, tag, rate });
+  });
+  const total = counted > 0 && units > 0 ? formatTenths(counts * 250, units) : null;
+  return { items: out, total, counts, units };
+}
+
+function clone(m) { return { ...m, rows: m.rows.slice(), mark: { ...m.mark } }; }
+
+function nextValue(m, markV) {
+  if (markV != null) return markV;
+  for (let i = m.rows.length - 1; i >= 0; i -= 1) {
+    const r = m.rows[i];
+    if (r.t === 's') return r.s;
+    if (r.t === 'v') return r.v;
+  }
+  return m.start == null ? 0 : m.start;
+}
+
+function inputDigit(m, d) {
+  if (m.mode === 'base') {
+    if (m.baseDraft.length >= MAX_BASE_DIGITS) return m;
+    return { ...m, baseDraft: m.baseDraft === '0' ? d : m.baseDraft + d };
+  }
+  if (m.mode === 'mark') {
+    const k = m.mark.f === 0 ? 'a' : 'b';
+    if (m.mark[k].length >= MAX_DIGITS) return m;
+    const next = m.mark[k] === '0' ? d : m.mark[k] + d;
+    return { ...m, mark: { ...m.mark, [k]: next } };
+  }
+  if (m.draft.length >= MAX_DIGITS) return m;
+  return { ...m, draft: m.draft === '0' ? d : m.draft + d };
+}
+
+function backspace(m) {
+  if (m.mode === 'base') {
+    if (m.baseDraft) return { ...m, baseDraft: m.baseDraft.slice(0, -1) };
+    return { ...m, mode: null };
+  }
+  if (m.mode === 'mark') {
+    const k = m.mark.f === 0 ? 'a' : 'b';
+    if (m.mark[k]) return { ...m, mark: { ...m.mark, [k]: m.mark[k].slice(0, -1) } };
+    if (m.mark.f === 1) return { ...m, mark: { ...m.mark, f: 0 } };
+    return { ...m, mode: null, mark: { a: '', b: '', f: 0 } };
+  }
+  if (m.draft) return { ...m, draft: m.draft.slice(0, -1) };
+  const c = clone(m);
+  if (c.rows.length > 0) { c.rows.pop(); return c; }
+  if (c.start != null) { c.start = null; return c; }
+  return m;
+}
+
+function commitEntry(m) {
+  if (m.mode === 'base') {
+    if (m.baseDraft === '') return { ...m, mode: null };
+    const l = Number(m.baseDraft);
+    if (!Number.isInteger(l) || l < 1 || l > 9999) return m;
+    return { ...m, base: l, mode: null, baseDraft: '' };
+  }
+  if (m.mode === 'mark') {
+    if (m.mark.f === 0) return { ...m, mark: { ...m.mark, f: 1 } };
+    const hv = m.mark.a === '' ? null : Number(m.mark.a);
+    const c = clone(m);
+    const entered = m.mark.b !== '';
+    const s = entered ? Number(m.mark.b) : nextValue(m, hv);
+    c.rows.push({ t: 's', v: hv, s, e: entered });
+    c.mode = null; c.mark = { a: '', b: '', f: 0 };
+    return c;
+  }
+  if (m.draft === '') return m;
+  const v = Number(m.draft);
+  if (!Number.isInteger(v) || v < 0) return m;
+  const c = clone(m);
+  c.draft = '';
+  if (c.start == null) c.start = v;
+  else c.rows.push({ t: 'v', v, u: m.unit });
+  return c;
+}
+
+function skipStep(m) {
+  if (m.mode || m.start == null) return m;
+  const c = clone(m);
+  c.draft = '';
+  c.rows.push({ t: 'q', u: m.unit });
+  return c;
+}
+
+function markKey(m) {
+  if (m.mode === 'base' || m.start == null) return m;
+  if (m.mode === 'mark') return { ...m, mark: { ...m.mark, f: m.mark.f === 0 ? 1 : 0 } };
+  // 数字を打ちかけのまま★を押したら、それを★の数値として次の欄へ進む
+  return { ...m, mode: 'mark', draft: '', mark: { a: m.draft, b: '', f: m.draft ? 1 : 0 } };
+}
+
+function setUnit(m, unit) {
+  if (!UNITS.includes(unit) || m.unit === unit) return m;
+  if (m.mode === 'base') return { ...m, unit, mode: null, baseDraft: '' };
+  return { ...m, unit };
+}
+
+function applyKey(m, key) {
+  if (/^[0-9]$/.test(key)) return inputDigit(m, key);
+  if (key === 'bs') return backspace(m);
+  if (key === 'ok') return commitEntry(m);
+  if (key === 'skip') return skipStep(m);
+  if (key === 'mark') return markKey(m);
+  return m;
+}
+
+function sanitizeRow(r) {
+  if (!r || typeof r !== 'object') return null;
+  const int = (x) => Number.isInteger(x) && x >= 0 && x <= 99999999;
+  if (r.t === 's') {
+    if (!int(r.s)) return null;
+    return { t: 's', v: r.v == null ? null : (int(r.v) ? r.v : null), s: r.s, e: Boolean(r.e) };
+  }
+  if (!UNITS.includes(r.u)) return null;
+  if (r.t === 'q') return { t: 'q', u: r.u };
+  if (r.t === 'v' && int(r.v)) return { t: 'v', v: r.v, u: r.u };
+  return null;
+}
+
+function sanitizeStore(raw) {
+  if (!raw || typeof raw !== 'object' || !Array.isArray(raw.pages)) return createStore();
+  const pages = raw.pages.map((m) => {
+    if (!m || typeof m !== 'object') return null;
+    let start = Number.isInteger(m.start) && m.start >= 0 && m.start <= 99999999 ? m.start : null;
+    let rows = Array.isArray(m.rows) ? m.rows.map(sanitizeRow).filter(Boolean) : [];
+    if (start == null) rows = [];
+    return {
+      id: typeof m.id === 'string' && m.id.length > 0 && m.id.length <= 40 ? m.id : uid(),
+      unit: UNITS.includes(m.unit) ? m.unit : '1k',
+      base: normalizeBase(m.base),
+      start, rows,
+      draft: typeof m.draft === 'string' && /^\d{0,8}$/.test(m.draft) ? m.draft : '',
+      mode: null, baseDraft: '', mark: { a: '', b: '', f: 0 },
+    };
+  }).filter(Boolean);
+  if (pages.length === 0) return createStore();
+  let index = Number.isInteger(raw.index) ? raw.index : 0;
+  if (index < 0 || index >= pages.length) index = 0;
+  return { v: 1, pages, index };
+}
+
+function updateCurrent(s, m) { const pages = s.pages.slice(); pages[s.index] = m; return { ...s, pages }; }
+function settle(m) { return m.mode ? { ...m, mode: null, baseDraft: '', mark: { a: '', b: '', f: 0 } } : m; }
+
+function swipeNext(s) {
+  const cur = settle(s.pages[s.index]);
+  const cleared = updateCurrent(s, cur);
+  if (cleared.index < cleared.pages.length - 1) return { ...cleared, index: cleared.index + 1 };
+  return { ...cleared, pages: [...cleared.pages, createPage(cur.base)], index: cleared.index + 1 };
+}
+function swipePrev(s) {
+  const cleared = updateCurrent(s, settle(s.pages[s.index]));
+  if (cleared.index <= 0) return cleared;
+  return { ...cleared, index: cleared.index - 1 };
+}
+function deletePage(s) {
+  if (s.pages.length <= 1) return createStore();
+  const pages = s.pages.filter((_, i) => i !== s.index);
+  return { ...s, pages, index: Math.min(s.index, pages.length - 1) };
+}
+
+// ---------- 画面 ----------
+const DELETE_ICON = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.2 6.5h11.1a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H8.2L3.2 12l5-5.5z"/><path d="M10.6 9.6l4.8 4.8M15.4 9.6l-4.8 4.8"/></svg>';
+const RETURN_ICON = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 8v5.2a2 2 0 0 1-2 2H6.2"/><path d="M9.2 11.4L6 14.6l3.2 3.2"/></svg>';
+
+function el(tag, cls) { const e = document.createElement(tag); if (cls) e.className = cls; return e; }
+function cursor() { return el('span', 'cur'); }
+
+const root = document.getElementById('app');
+let store = loadStore();
+let confirmOpen = false;
+let holdTimer = null;
+
+build();
+render();
+save();
+document.documentElement.dataset.ready = '1';
+
+const standalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
+if (standalone) {
+  history.pushState(null, '', location.href);
+  window.addEventListener('popstate', () => history.pushState(null, '', location.href));
+}
+
+document.addEventListener('gesturestart', (e) => e.preventDefault());
+document.addEventListener('gesturechange', (e) => e.preventDefault());
+document.addEventListener('contextmenu', (e) => e.preventDefault());
+document.addEventListener('touchmove', (e) => {
+  if (swipeGesture && swipeGesture.source === 'touch' && e.touches.length === 1) {
+    const t = e.touches[0];
+    const dx = t.clientX - swipeGesture.x, dy = t.clientY - swipeGesture.y;
+    if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 4) { if (e.cancelable) e.preventDefault(); return; }
+  }
+  const list = e.target instanceof Element ? e.target.closest('.list') : null;
+  if (!list || list.scrollHeight <= list.clientHeight + 1) e.preventDefault();
+}, { passive: false });
+
+document.addEventListener('keydown', (e) => {
+  if (confirmOpen) return;
+  if (/^[0-9]$/.test(e.key)) { e.preventDefault(); onKey(e.key); }
+  else if (e.key === 'Enter') { e.preventDefault(); onKey('ok'); }
+  else if (e.key === 'Backspace') { e.preventDefault(); onKey('bs'); }
+  else if (e.key === '?' || e.key === '？') { e.preventDefault(); onKey('skip'); }
+  else if (e.key === '*') { e.preventDefault(); onKey('mark'); }
+});
+
+// 以前の保存形式（古い項目名・★行の印）を新しい形式に読み替える。
+function migrateStore(raw) {
+  if (!raw || typeof raw !== 'object' || !Array.isArray(raw.machines) || Array.isArray(raw.pages)) return raw;
+  const pages = raw.machines.map((m) => {
+    if (!m || typeof m !== 'object') return m;
+    const { lend, ...rest } = m;
+    const rows = Array.isArray(m.rows) ? m.rows.map((r) => (r && typeof r === 'object' && r.t === 'h' ? { ...r, t: 's' } : r)) : m.rows;
+    return { ...rest, base: lend, rows };
+  });
+  const { machines, ...top } = raw;
+  return { ...top, pages };
+}
+function loadStore() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return sanitizeStore(null);
+    return sanitizeStore(migrateStore(JSON.parse(raw)));
+  } catch (err) { return sanitizeStore(null); }
+}
+var saveOk = true;
+function save() {
+  let ok = true;
+  try {
+    const json = JSON.stringify(store);
+    localStorage.setItem(STORAGE_KEY, json);
+    if (localStorage.getItem(STORAGE_KEY) !== json) ok = false;
+  } catch (err) { ok = false; /* 保存できなくても操作は続ける */ }
+  if (ok !== saveOk) { saveOk = ok; showSaveNote(); }
+}
+function showSaveNote() {
+  let n = document.getElementById('savenote');
+  if (saveOk) { if (n) n.remove(); return; }
+  if (!n) {
+    n = document.createElement('div'); n.id = 'savenote';
+    n.textContent = 'この開き方では保存されません（閉じると消えます）';
+    document.body.append(n);
+  }
+}
+window.addEventListener('pagehide', () => save());
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') save(); });
+function currentPage() { return store.pages[store.index]; }
+function commit(next) { store = next; save(); render(); }
+function onKey(key) { if (confirmOpen) return; commit(updateCurrent(store, applyKey(currentPage(), key))); }
+
+function build() {
+  root.replaceChildren();
+  const app = el('div', 'app');
+
+  const top = el('div', 'top');
+  const start = el('div', 'start');
+  start.append(el('span', 'num'));
+  const kpi = el('div', 'kpi');
+  kpi.append(el('span', 'dot'), el('span', 'v'));
+  top.append(start, kpi);
+
+  const seg = el('div', 'seg');
+  const units = el('div', 'units');
+  for (const u of UNITS) {
+    const b = el('button'); b.type = 'button'; b.dataset.unit = u; b.textContent = unitLabel(u); units.append(b);
+  }
+  const base = el('button', 'base'); base.type = 'button'; base.setAttribute('aria-label', '基準数');
+  seg.append(units, base);
+
+  const list = el('div', 'list');
+  const entry = el('div', 'entry');
+  const keys = el('div', 'keys');
+  const layout = [
+    ['7', '7', 1, 1], ['8', '8', 2, 1], ['9', '9', 3, 1], ['bs', DELETE_ICON, 4, 1, 'fn', '消去'],
+    ['4', '4', 1, 2], ['5', '5', 2, 2], ['6', '6', 3, 2], ['skip', FORGOTTEN, 4, 2, 'fn', '数え忘れ'],
+    ['1', '1', 1, 3], ['2', '2', 2, 3], ['3', '3', 3, 3], ['ok', RETURN_ICON, 4, 3, 'ok', '記録', 2],
+    ['mark', '★', 1, 4, 'mark', '区切り'], ['0', '0', 2, 4, 'zero', null, 1, 2],
+  ];
+  for (const [key, label, column, row, kind, name, rowSpan = 1, colSpan = 1] of layout) {
+    const b = el('button', kind ? 'key ' + kind : 'key');
+    b.type = 'button'; b.dataset.k = key;
+    b.style.gridColumn = column + ' / span ' + colSpan;
+    b.style.gridRow = row + ' / span ' + rowSpan;
+    b.setAttribute('aria-label', name || label);
+    if (String(label).includes('<svg')) b.innerHTML = label; else b.textContent = label;
+    keys.append(b);
+  }
+  const dots = el('div', 'dots');
+  app.append(top, seg, list, entry, keys, dots);
+  root.append(app);
+
+  const confirm = el('div', 'confirm');
+  const box = el('div', 'box');
+  const message = el('p'); message.textContent = 'このページの記録を削除しますか？';
+  const actions = el('div', 'actions');
+  const cancel = el('button'); cancel.type = 'button'; cancel.textContent = 'キャンセル';
+  const danger = el('button', 'danger'); danger.type = 'button'; danger.textContent = '削除';
+  actions.append(cancel, danger); box.append(message, actions); confirm.append(box); root.append(confirm);
+
+  seg.addEventListener('pointerdown', (e) => { if (e.target.closest('.base, button[data-unit]')) e.preventDefault(); });
+  seg.addEventListener('click', (e) => {
+    if (ignoreCompatClick()) return;
+    if (swipeSuppresses(e)) return;
+    activateSeg(e.target);
+  });
+  entry.addEventListener('pointerdown', (e) => { if (e.target.closest('.hf')) e.preventDefault(); });
+  entry.addEventListener('click', (e) => {
+    if (ignoreCompatClick()) return;
+    if (swipeSuppresses(e)) return;
+    activateEntry(e.target);
+  });
+
+  // キーは指を離したとき（click / touchend）に入力する。横スワイプになった場合は入力しない。
+  keys.addEventListener('pointerdown', (e) => {
+    const b = e.target.closest('button[data-k]');
+    if (!b || confirmOpen) return;
+    e.preventDefault();
+    b.classList.add('down');
+    const clear = () => {
+      b.classList.remove('down');
+      window.removeEventListener('pointerup', clear);
+      window.removeEventListener('pointercancel', clear);
+    };
+    window.addEventListener('pointerup', clear);
+    window.addEventListener('pointercancel', clear);
+  });
+  keys.addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-k]');
+    if (!b) return;
+    if (ignoreCompatClick()) return;
+    activateKey(b, e);
+  });
+
+  cancel.addEventListener('click', () => setConfirm(false));
+  danger.addEventListener('click', () => { setConfirm(false); commit(deletePage(store)); });
+
+  attachSwipe(document);
+  watchDots(dots);
+}
+
+// ---------- ページの切り替えスワイプ ----------
+// 画面のどこから始めても（キー・区切り・一覧の上でも）受け付ける。右スワイプ＝次のページ、左スワイプ＝前のページ。
+const SWIPE_MIN = 24;  // これ以上横に動いたら切り替え（短め）
+const SWIPE_SLOP = 12; // これ以上横に動いたら「スワイプ」とみなし、キーのタップを無効にする
+const EDGE_ZONE = 24;  // 画面の左右の端からこの幅は iOS の「戻る」操作の対策対象
+let swipeGesture = null;
+let suppressTap = false;
+let tapStartedAfterSwipe = false;
+let compatClickGuard = false;
+
+function swipeBlocked(target) {
+  if (confirmOpen) return true;
+  if (!(target instanceof Element)) return true;
+  return Boolean(target.closest('.confirm, .dots'));
+}
+function swipeSuppresses(event) {
+  if (swipeGesture && swipeGesture.moved) return true;
+  if (event && event.detail === 0 && event.clientX === 0 && event.clientY === 0) return false;
+  return suppressTap && !tapStartedAfterSwipe;
+}
+function swipeBegin(x, y, target, source) {
+  compatClickGuard = false;
+  tapStartedAfterSwipe = true;
+  if (swipeBlocked(target)) { swipeGesture = null; return; }
+  swipeGesture = { x, y, dx: 0, dy: 0, moved: false, source, target };
+}
+function swipeMove(x, y) {
+  const g = swipeGesture;
+  if (!g) return;
+  g.dx = x - g.x; g.dy = y - g.y;
+  if (!g.moved && Math.abs(g.dx) > SWIPE_SLOP && Math.abs(g.dx) > Math.abs(g.dy)) {
+    g.moved = true;
+    for (const k of document.querySelectorAll('.key.down')) k.classList.remove('down');
+  }
+}
+function swipeIsSwitch(g) { return Math.abs(g.dx) >= SWIPE_MIN && Math.abs(g.dx) > Math.abs(g.dy); }
+function swipeEnd(x, y) {
+  const g = swipeGesture;
+  swipeGesture = null;
+  if (!g) return;
+  if (x != null) { g.dx = x - g.x; g.dy = y - g.y; }
+  if (g.moved || Math.abs(g.dx) > SWIPE_SLOP) { suppressTap = true; tapStartedAfterSwipe = false; }
+  if (!swipeIsSwitch(g) || confirmOpen) return;
+  suppressTap = true; tapStartedAfterSwipe = false;
+  const before = store.index;
+  commit(g.dx > 0 ? swipeNext(store) : swipePrev(store));
+  showPageToast(store.index === before && g.dx < 0 ? '最初のページです' : (store.index + 1) + 'ページ目');
+}
+let toastTimer = null;
+function showPageToast(text) {
+  let t = document.getElementById('mtoast');
+  if (!t) { t = document.createElement('div'); t.id = 'mtoast'; document.body.append(t); }
+  t.textContent = text; t.classList.add('on');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('on'), 900);
+}
+function swipeCancel() {
+  const g = swipeGesture;
+  if (!g) return;
+  if (swipeIsSwitch(g)) swipeEnd(null, null);
+  else { swipeGesture = null; if (g.moved) { suppressTap = true; tapStartedAfterSwipe = false; } }
+}
+
+function attachSwipe(target) {
+  target.addEventListener('touchstart', (e) => {
+    if (e.touches.length !== 1) { swipeGesture = null; return; }
+    const t = e.changedTouches[0];
+    swipeBegin(t.clientX, t.clientY, e.target, 'touch');
+  }, { passive: true });
+  target.addEventListener('touchmove', (e) => {
+    if (!swipeGesture || swipeGesture.source !== 'touch') return;
+    const t = e.changedTouches[0];
+    swipeMove(t.clientX, t.clientY);
+  }, { passive: true });
+  target.addEventListener('touchend', (e) => {
+    if (!swipeGesture || swipeGesture.source !== 'touch') return;
+    const t = e.changedTouches[0];
+    const tapTarget = swipeGesture.target;
+    const wasTap = !swipeGesture.moved && Math.abs(t.clientX - swipeGesture.x) <= SWIPE_SLOP && Math.abs(t.clientY - swipeGesture.y) <= SWIPE_SLOP * 2;
+    swipeEnd(t.clientX, t.clientY);
+    if (wasTap) handleTouchTap(tapTarget);
+  });
+  target.addEventListener('touchcancel', () => { if (swipeGesture && swipeGesture.source === 'touch') swipeCancel(); });
+
+  // マウス・ペンは pointer イベントで追う（タッチ由来の pointer は上で処理済み）
+  target.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'touch' || e.button !== 0) return;
+    swipeBegin(e.clientX, e.clientY, e.target, 'pointer');
+  });
+  target.addEventListener('pointermove', (e) => {
+    if (!swipeGesture || swipeGesture.source !== 'pointer') return;
+    swipeMove(e.clientX, e.clientY);
+  });
+  target.addEventListener('pointerup', (e) => {
+    if (!swipeGesture || swipeGesture.source !== 'pointer') return;
+    swipeEnd(e.clientX, e.clientY);
+  });
+  target.addEventListener('pointercancel', () => { if (swipeGesture && swipeGesture.source === 'pointer') swipeCancel(); });
+}
+
+// iOS Safari の画面端からの「戻る・進む」スワイプを抑える。端から始まったタッチの既定動作を止める。
+document.addEventListener('touchstart', (e) => {
+  if (e.touches.length !== 1 || confirmOpen) return;
+  const t = e.touches[0];
+  const width = window.innerWidth;
+  if (t.clientX > EDGE_ZONE && t.clientX < width - EDGE_ZONE) return;
+  if (e.target instanceof Element && e.target.closest('.confirm')) return;
+  if (e.cancelable) e.preventDefault();
+}, { passive: false });
+
+function activateKey(button, event) {
+  if (confirmOpen) return;
+  button.classList.remove('down');
+  if (swipeSuppresses(event)) return;
+  onKey(button.dataset.k);
+}
+function activateSeg(target) {
+  if (confirmOpen || !(target instanceof Element)) return;
+  const m = currentPage();
+  if (target.closest('.base')) {
+    if (m.mode === 'mark') return;
+    commit(updateCurrent(store, m.mode === 'base' ? { ...m, mode: null, baseDraft: '' } : { ...m, mode: 'base', baseDraft: '' }));
+    return;
+  }
+  const b = target.closest('button[data-unit]');
+  if (!b) return;
+  commit(updateCurrent(store, setUnit(m, b.dataset.unit)));
+}
+function activateEntry(target) {
+  if (confirmOpen || !(target instanceof Element)) return;
+  const f = target.closest('.hf');
+  const m = currentPage();
+  if (!f || m.mode !== 'mark') return;
+  commit(updateCurrent(store, { ...m, mark: { ...m.mark, f: f.classList.contains('b') ? 1 : 0 } }));
+}
+function ignoreCompatClick() {
+  if (!compatClickGuard) return false;
+  compatClickGuard = false;
+  return true;
+}
+function handleTouchTap(target) {
+  if (!(target instanceof Element) || confirmOpen) return;
+  const key = target.closest('.keys button[data-k]');
+  if (key) { compatClickGuard = true; activateKey(key, null); return; }
+  if (target.closest('.seg .base, .seg button[data-unit]')) { compatClickGuard = true; activateSeg(target); return; }
+  if (target.closest('.entry .hf')) { compatClickGuard = true; activateEntry(target); }
+}
+
+function watchDots(dots) {
+  dots.addEventListener('pointerdown', (e) => {
+    if (confirmOpen) return;
+    e.preventDefault();
+    const sx = e.clientX, sy = e.clientY;
+    holdTimer = window.setTimeout(() => { holdTimer = null; setConfirm(true); }, 560);
+    const move = (ev) => { if (Math.hypot(ev.clientX - sx, ev.clientY - sy) > 12) stop(); };
+    const up = () => stop();
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up);
+    function stop() {
+      if (holdTimer) window.clearTimeout(holdTimer);
+      holdTimer = null;
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', up);
+    }
+  });
+}
+
+function setConfirm(open) {
+  confirmOpen = open;
+  document.querySelector('.confirm').classList.toggle('show', open);
+}
+
+function renderDots(dots) {
+  const total = store.pages.length;
+  const MAXD = 9;
+  let from = 0, to = total;
+  if (total > MAXD) {
+    from = Math.min(Math.max(store.index - 4, 0), total - MAXD);
+    to = from + MAXD;
+  }
+  dots.replaceChildren();
+  for (let i = from; i < to; i += 1) {
+    const d = document.createElement('i');
+    if (i === store.index) d.className = 'on';
+    else if (total > MAXD && ((i === from && from > 0) || (i === to - 1 && to < total))) d.className = 'edge';
+    dots.append(d);
+  }
+  dots.dataset.count = String(total);
+  dots.dataset.index = String(store.index);
+}
+
+function render() {
+  const m = currentPage();
+  const awaiting = m.start == null;
+  const an = analyze(m);
+
+  const num = document.querySelector('.start .num');
+  num.classList.toggle('live', awaiting);
+  num.replaceChildren();
+  const shown = awaiting ? m.draft : String(m.start);
+  if (shown) num.append(shown);
+  if (awaiting) num.append(cursor());
+  num.style.fontSize = shown.length > 6 ? '26px' : shown.length > 5 ? '30px' : '';
+
+  const rate = document.querySelector('.kpi .v');
+  rate.textContent = an.total != null ? an.total : '—';
+  rate.dataset.rate = an.total != null ? an.total : '';
+
+  for (const b of document.querySelectorAll('.units button')) b.classList.toggle('on', b.dataset.unit === m.unit);
+  document.querySelector('.seg').dataset.unit = m.unit;
+
+  const base = document.querySelector('.base');
+  const editingBase = m.mode === 'base';
+  base.classList.toggle('changed', m.base !== DEFAULT_BASE);
+  base.classList.toggle('live', editingBase);
+  base.replaceChildren();
+  if (editingBase) { if (m.baseDraft) base.append(m.baseDraft); base.append(cursor()); }
+  else base.textContent = String(m.base);
+  base.dataset.value = String(m.base);
+
+  const list = document.querySelector('.list');
+  list.replaceChildren();
+  let lastValueItem = -1;
+  an.items.forEach((it, idx) => { if (it.kind === 'v') lastValueItem = idx; });
+  an.items.forEach((it, idx) => {
+    if (it.kind === 'mark') {
+      const line = el('div', 'row mark');
+      line.dataset.kind = 'mark';
+      const n = el('span', 'n');
+      const c = el('span', 'c');
+      const val = el('span', 'val');
+      const star = el('span', 'star'); star.textContent = '★';
+      val.append(star);
+      if (it.row.v != null) val.append(document.createTextNode(' ' + it.row.v));
+      c.append(val);
+      line.append(n, c, el('span', 'd'));
+      list.append(line);
+      const nx = el('div', it.row.e ? 'row next' : 'row next carried');
+      nx.dataset.kind = 'next';
+      const nn = el('span', 'n');
+      const nc = el('span', 'c');
+      const lab = el('span', 'lab'); lab.textContent = '起点';
+      const nv = el('span', 'val'); nv.textContent = String(it.row.s);
+      nc.append(nv, lab);
+      nx.append(nn, nc, el('span', 'd'));
+      list.append(nx);
+      return;
+    }
+    const line = el('div', 'row');
+    line.dataset.kind = it.kind === 'q' ? 'skip' : 'value';
+    if (it.kind === 'q') line.classList.add('skip');
+    if (idx === lastValueItem && idx === an.items.length - 1) line.classList.add('last');
+    const n = el('span', 'n'); n.textContent = String(it.n);
+    const c = el('span', 'c');
+    const val = el('span', 'val'); val.textContent = it.kind === 'q' ? FORGOTTEN : String(it.row.v);
+    c.append(val);
+    if (it.tag) { const u = el('span', 'u'); u.textContent = it.tag; c.append(u); line.dataset.switch = it.tag; }
+    const d = el('span', it.kind === 'q' ? 'd' : (it.rate == null ? 'd miss' : 'd'));
+    d.textContent = it.kind === 'q' ? FORGOTTEN : (it.rate == null ? UNKNOWN : it.rate);
+    if (it.kind === 'q') d.style.color = '#4a4d53';
+    line.append(n, c, d);
+    list.append(line);
+  });
+  list.dataset.count = String(m.rows.length);
+
+  const entry = document.querySelector('.entry');
+  entry.replaceChildren();
+  entry.classList.remove('active', 'markmode');
+  if (m.mode === 'mark') {
+    entry.classList.add('markmode');
+    const mk = (cls, label, value, on) => {
+      const f = el('span', 'hf ' + cls + (on ? ' on' : ''));
+      const lab = el('span', 'lab'); lab.textContent = label;
+      const v = el('span', 'v'); v.textContent = value;
+      f.append(lab, v);
+      if (on) f.append(cursor());
+      return f;
+    };
+    entry.append(mk('a', '★', m.mark.a, m.mark.f === 0), mk('b', '起点', m.mark.b, m.mark.f === 1));
+  } else if (!awaiting && m.mode !== 'base') {
+    entry.classList.add('active');
+    if (m.draft) entry.append(m.draft);
+    entry.append(cursor());
+  } else if (!awaiting && m.draft) {
+    entry.append(m.draft);
+  }
+
+  for (const dots of document.querySelectorAll('.dots')) renderDots(dots);
+
+  requestAnimationFrame(() => { list.scrollTop = list.scrollHeight; });
+}
+</script>
+</body>
+</html>
